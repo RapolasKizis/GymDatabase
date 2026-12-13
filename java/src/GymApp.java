@@ -3,6 +3,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.Scanner;
 
 public class GymApp {
@@ -25,10 +26,13 @@ public class GymApp {
             USER = scanner.nextLine().strip();
         }
         
-        if (args.length > 2) {
-            PASSWORD = args[2];
+        java.io.Console console = System.console();
+        if (console != null) {
+            char[] pw = console.readPassword("Password: ");
+            PASSWORD = new String(pw);
+            Arrays.fill(pw, '\0');
         } else {
-            System.out.print("Password: "); //maybe somehow hide later
+            System.out.print("Password: ");
             PASSWORD = scanner.nextLine().strip();
         }
 
