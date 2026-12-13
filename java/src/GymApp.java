@@ -1,7 +1,5 @@
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Scanner;
@@ -23,16 +21,26 @@ public class GymApp {
             USER = args[1];
         } else {
             System.out.print("Username: ");
+            if (!scanner.hasNextLine()) {
+                return;
+            }
             USER = scanner.nextLine().strip();
         }
         
         java.io.Console console = System.console();
         if (console != null) {
             char[] pw = console.readPassword("Password: ");
+            if (pw == null) {
+                System.out.println("No password entered.");
+                return;
+            }
             PASSWORD = new String(pw);
             Arrays.fill(pw, '\0');
         } else {
             System.out.print("Password: ");
+            if (!scanner.hasNextLine()) {
+                return;
+            }
             PASSWORD = scanner.nextLine().strip();
         }
 
@@ -47,22 +55,30 @@ public class GymApp {
         scanner.close();
     }
 
-    static void menu(Connection connection, Scanner scanner) throws SQLException {
+    static void menu(Connection connection, Scanner scanner) {
         System.out.println("Type /help for available commands");
 
-        while (true) {
-            String command = scanner.nextLine();
-            if (command.equalsIgnoreCase("/quit") || command.equalsIgnoreCase("/q")) {
+        while (scanner.hasNextLine()) {
+            String input = scanner.nextLine();
+            String[] parts = input.strip().split("\\s+", 2);
+            String command = parts[0].toLowerCase();
+            String argument = parts.length > 1 ? parts[1] : "";
+
+            if (command.equals("/quit") || command.equals("/q")) {
                 break;
             }
 
-            switch (command.strip().toLowerCase()) {
+            switch (command) {
                 case "/help":
                     System.out.println("Not implemented yet");
                     break;
                 
                 case "/schedule":
                     Queries.showSchedule(connection);
+                    break;
+
+                case "/find":
+                    Queries.findMembers(connection, argument);
                     break;
             
                 default:
