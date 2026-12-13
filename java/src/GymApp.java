@@ -8,26 +8,63 @@ import java.util.Scanner;
 public class GymApp {
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
-        String url = "jdbc:postgresql://localhost:5432/studentu";
+        final String URL;
+        final String USER;
+        final String PASSWORD;
 
-        System.out.print("Username: ");
-        String user = scanner.nextLine().strip();
+        if (args.length > 0) {
+            URL = args[0];
+        } else {
+            URL = "jdbc:postgresql://localhost:5432/studentu"; //hardcoded value for personal use, fix later
+        }
 
-        System.out.print("Password: "); //maybe somehow hide later
-        String password = scanner.nextLine().strip();
+        if (args.length > 1) {
+            USER = args[1];
+        } else {
+            System.out.print("Username: ");
+            USER = scanner.nextLine().strip();
+        }
+        
+        if (args.length > 2) {
+            PASSWORD = args[2];
+        } else {
+            System.out.print("Password: "); //maybe somehow hide later
+            PASSWORD = scanner.nextLine().strip();
+        }
 
-        System.out.println();
+        try (Connection connection = DriverManager.getConnection(URL, USER, PASSWORD)) {
+            System.out.println("Connected!");
 
-        try (Connection connection = DriverManager.getConnection(url, user, password);
-             PreparedStatement preparedStatement = connection.prepareStatement("SELECT count(*) FROM Booking");
-             ResultSet resultSet = preparedStatement.executeQuery()) {
-            if (resultSet.next()) {
-                System.out.println("Bookings: " + resultSet.getInt(1));
-            }
+            menu(connection, scanner);
         } catch (SQLException e) {
             System.out.println("Database error: " + e.getMessage());
         }
 
         scanner.close();
+    }
+
+    static void menu(Connection connection, Scanner scanner) throws SQLException {
+        System.out.println("Type /help for available commands");
+
+        while (true) {
+            String command = scanner.nextLine();
+            if (command.equalsIgnoreCase("/quit") || command.equalsIgnoreCase("/q")) {
+                break;
+            }
+
+            switch (command.strip().toLowerCase()) {
+                case "/help":
+                    System.out.println("Not implemented yet");
+                    break;
+                
+                case "/schedule":
+                    Queries.showSchedule(connection);
+                    break;
+            
+                default:
+                    System.out.println("Invalid input.");
+                    break;
+            }
+        }
     }
 }
