@@ -8,22 +8,34 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Queries {
-    static void showSchedule(Connection connection) { //class schedule with free places
-        try (PreparedStatement preparedStatement = connection.prepareStatement(
-                "SELECT class_id, title, start_time, capacity, booked, free_places FROM ClassOccupancy ORDER BY start_time");
-             ResultSet resultSet = preparedStatement.executeQuery()) {
-            while (resultSet.next()) {
-                System.out.printf("%-3d %-18s %-21s %3d %3d %3d%n",
-                    resultSet.getInt("class_id"),
-                    resultSet.getString("title"),
-                    resultSet.getTimestamp("start_time"),
-                    resultSet.getInt("capacity"),
-                    resultSet.getInt("booked"),
-                    resultSet.getInt("free_places")
-                );
+    static void bookClass(Connection connection, Scanner scanner) {
+        showSubscriptions(connection);
+        Integer subscriptionId = Helpers.readInt(scanner, "Subscription id: ");
+        if (subscriptionId == null) {
+            return;
+        }
+
+        showSchedule(connection);
+        Integer classId = Helpers.readInt(scanner, "Class id: ");
+        if (classId == null) {
+            return;
+        }
+
+        try {
+            int status = insertBooking(connection, subscriptionId, classId);
+            if (status == 1) {
+                System.out.println("Booked!");
+            } else if (status == 0) {
+                System.out.println("Already booked!");
             }
         } catch (SQLException e) {
-            System.out.println("Database error: " + e.getMessage());
+            if ("P0001".equals(e.getSQLState())) {
+                System.out.println(e.getMessage().split("\n")[0]);
+            } else if ("23503".equals(e.getSQLState())) {
+                System.out.println("No such subscription or class.");
+            } else {
+                System.out.println("Database error: " + e.getMessage());
+            }
         }
     }
 
@@ -65,6 +77,20 @@ public class Queries {
             }
         } catch (SQLException e) {
             System.out.println("Database error: " + e.getMessage());
+        }
+    }
+
+    static int insertBooking(Connection connection, int subscriptionId, int classId) throws SQLException { //no try/catch to let the users of the function decide the exception handling on their own
+        try (PreparedStatement preparedStatement = connection.prepareStatement(
+                "INSERT INTO Booking (subscription_id, class_id) " +
+                "VALUES (?, ?) " +
+                "ON CONFLICT (subscription_id, class_id) " +
+                "DO UPDATE SET status = 'booked', booked_at = CURRENT_TIMESTAMP " +
+                "WHERE Booking.status = 'cancelled'")) {
+            preparedStatement.setInt(1, subscriptionId);
+            preparedStatement.setInt(2, classId);
+
+            return preparedStatement.executeUpdate();
         }
     }
 
@@ -171,6 +197,105 @@ public class Queries {
             } catch (SQLException e) {
                 System.out.println("Could not restore auto-commit mode.");
             }
+        }
+    }
+
+    static void showBookings(Connection connection) {
+        try (PreparedStatement preparedStatement = connection.prepareStatement(
+                "SELECT b.subscription_id, b.class_id, m.first_name, m.last_name, g.title, g.start_time " +
+                "FROM Booking b " +
+                "JOIN Subscription s ON s.subscription_id = b.subscription_id " +
+                "JOIN Member m ON m.member_id = s.member_id " +
+                "JOIN GroupClass g ON g.class_id = b.class_id " +
+                "WHERE b.status = 'booked' " +
+                "ORDER BY g.start_time, m.last_name");
+             ResultSet resultSet = preparedStatement.executeQuery()) {
+
+            int resultCount = 0;
+            while (resultSet.next()) {
+                if (resultCount == 0) {
+                    System.out.printf(
+                        "%-3s %-3s %-20s %-20s %-20s %-21s%n", "Sub", "Cls", "First name", "Last name", "Class", "Starts");
+                }
+                resultCount++;
+                System.out.printf("%-3d %-3d %-20s %-20s %-20s %-21s%n",
+                    resultSet.getInt("subscription_id"),
+                    resultSet.getInt("class_id"),
+                    resultSet.getString("first_name"),
+                    resultSet.getString("last_name"),
+                    resultSet.getString("title"),
+                    resultSet.getTimestamp("start_time")
+                );
+            }
+            if (resultCount == 0) {
+                System.out.println("No active bookings.");
+            }
+        } catch (SQLException e) {
+            System.out.println("Database error: " + e.getMessage());
+        }
+    }
+
+    static void showSchedule(Connection connection) { //class schedule with free places
+        try (PreparedStatement preparedStatement = connection.prepareStatement(
+                "SELECT class_id, title, start_time, capacity, booked, free_places FROM ClassOccupancy ORDER BY start_time");
+             ResultSet resultSet = preparedStatement.executeQuery()) {
+
+            int resultCount = 0;
+            while (resultSet.next()) {
+                if (resultCount == 0) {
+                    System.out.printf(
+                        "%-3s %-18s %-21s %-5s %-5s %-5s%n", "Cls", "Title", "Start time", "Total", "Booked", "Free");
+                }
+                resultCount++;
+                System.out.printf("%-3d %-18s %-21s %5d %5d %5d%n",
+                    resultSet.getInt("class_id"),
+                    resultSet.getString("title"),
+                    resultSet.getTimestamp("start_time"),
+                    resultSet.getInt("capacity"),
+                    resultSet.getInt("booked"),
+                    resultSet.getInt("free_places")
+                );
+            }
+        } catch (SQLException e) {
+            System.out.println("Database error: " + e.getMessage());
+        }
+    }
+
+    static void showSubscriptions(Connection connection) {
+        try (PreparedStatement preparedStatement = connection.prepareStatement(
+                "SELECT s.subscription_id, m.first_name, m.last_name, p.name AS plan, s.start_date, s.end_date " +
+                "FROM Subscription s " +
+                "JOIN Member m ON m.member_id = s.member_id " +
+                "JOIN Plan p ON p.plan_id = s.plan_id " +
+                "ORDER BY s.subscription_id");
+            ResultSet resultSet = preparedStatement.executeQuery()) {
+            
+            int resultCount = 0;
+            while (resultSet.next()) {
+                if (resultCount == 0) {
+                    System.out.printf(
+                        "%-3s %-20s %-20s %-20s %-21s %-21s%n", "Sub", "First name", "Last name", "Plan", "Start date", "End date");
+                }
+                resultCount++;
+                String endDate = resultSet.getString("end_date");
+                if (endDate == null) {
+                    endDate = "open";
+                }
+
+                System.out.printf("%-3d %-20s %-20s %-20s %-21s %-21s%n",
+                    resultSet.getInt("subscription_id"),
+                    resultSet.getString("first_name"),
+                    resultSet.getString("last_name"),
+                    resultSet.getString("plan"),
+                    resultSet.getDate("start_date"),
+                    endDate
+                );
+            }
+            if (resultCount == 0) {
+                System.out.println("No subscriptions.");
+            }
+        } catch (SQLException e) {
+            System.out.println("Database error: " + e.getMessage());
         }
     }
 }

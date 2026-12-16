@@ -3,23 +3,24 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Helpers {
-    static int readInt(Scanner scanner, String prompt) {
-        System.out.println(prompt);
-        String input;
-        int number = -1;
-        boolean flag = true;
-
-        while(flag) {
+    static Integer readInt(Scanner scanner, String prompt) {
+        while(true) {
+            System.out.print(prompt);
+            if (!scanner.hasNextLine()) {
+                return null;
+            }
+            
             try {
-                input = scanner.nextLine();
-                number = Integer.parseInt(input);
-                flag = false;
+                String input = scanner.nextLine().strip();
+                if (input.isBlank()) {
+                    return null;
+                }
+
+                return Integer.parseInt(input);
             } catch (NumberFormatException e) {
                 System.out.println("That's not a valid number.");
             }
         }
-
-        return number;
     }
 
     static List<String> splitValues(String text) {
