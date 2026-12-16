@@ -96,6 +96,14 @@ public class GymApp {
                 case "/book":
                     Queries.bookClass(connection, scanner);
                     break;
+
+                case "/cancel":
+                    Queries.cancelBooking(connection, scanner);
+                    break;
+                
+                case "/move":
+                    Queries.moveBooking(connection, scanner);
+                    break;
             
                 default:
                     System.out.println("Invalid input.");

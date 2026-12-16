@@ -1,3 +1,5 @@
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -9,7 +11,7 @@ public class Helpers {
             if (!scanner.hasNextLine()) {
                 return null;
             }
-            
+
             try {
                 String input = scanner.nextLine().strip();
                 if (input.isBlank()) {
@@ -32,5 +34,13 @@ public class Helpers {
             }
         }
         return values;
+    }
+
+    static void tryRollback(Connection connection) {
+        try {
+            connection.rollback();
+        } catch (SQLException rollbackError) {
+            System.out.println("Rollback failed: " + rollbackError.getMessage());
+        }
     }
 }

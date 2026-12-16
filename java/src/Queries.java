@@ -39,6 +39,29 @@ public class Queries {
         }
     }
 
+    static void cancelBooking(Connection connection, Scanner scanner) {
+        showBookings(connection);
+        Integer subscriptionId = Helpers.readInt(scanner, "Subscription id: ");
+        if (subscriptionId == null) {
+            return;
+        }
+        Integer classId = Helpers.readInt(scanner, "Class id: ");
+        if (classId == null) {
+            return;
+        }
+
+        try {
+            int status = markCancelled(connection, subscriptionId, classId);
+            if (status == 1) {
+                System.out.println("Booking cancelled!");
+            } else if (status == 0) {
+                System.out.println("No active bookings with that subscription and class!");
+            }
+        } catch (SQLException e) {
+            System.out.println("Database error: " + e.getMessage());
+        }
+    }
+
     static void findMembers(Connection connection, String argument) {
         String cleaned = argument.replace("%", "").replace("_", "");
         if (cleaned.isBlank()) {
@@ -91,6 +114,74 @@ public class Queries {
             preparedStatement.setInt(2, classId);
 
             return preparedStatement.executeUpdate();
+        }
+    }
+
+    static int markCancelled(Connection connection, int subscriptionId, int classId) throws SQLException {
+        try (PreparedStatement preparedStatement = connection.prepareStatement(
+                "UPDATE Booking SET status = 'cancelled' " +
+                "WHERE subscription_id = ? AND class_id = ? AND status = 'booked'")) {
+            preparedStatement.setInt(1, subscriptionId);
+            preparedStatement.setInt(2, classId);
+
+            return preparedStatement.executeUpdate();
+        }
+    }
+
+    static void moveBooking(Connection connection, Scanner scanner) {
+        showBookings(connection);
+        Integer subscriptionId = Helpers.readInt(scanner, "Subscription id: ");
+        if (subscriptionId == null) {
+            return;
+        }
+        Integer previousClassId = Helpers.readInt(scanner, "Previous class id: ");
+        if (previousClassId == null) {
+            return;
+        }
+
+        showSchedule(connection);
+        Integer newClassId = Helpers.readInt(scanner, "New class id: ");
+        if (newClassId == null) {
+            return;
+        }
+        if (newClassId.equals(previousClassId)) {
+            System.out.println("Choose a different class.");
+            return;
+        }
+
+        try {
+            connection.setAutoCommit(false);
+
+
+            if (markCancelled(connection, subscriptionId, previousClassId) == 0) {
+                Helpers.tryRollback(connection);
+                System.out.println("No active booking with that subscription and class.");
+                return;
+            }
+            if (insertBooking(connection, subscriptionId, newClassId) == 0) {
+                Helpers.tryRollback(connection);
+                System.out.println("Already booked in the new class.");
+                return;
+            }
+
+            connection.commit();
+            System.out.println("Booking moved!");
+        } catch (SQLException e) {
+            Helpers.tryRollback(connection);
+            if ("P0001".equals(e.getSQLState())) {
+                System.out.println(e.getMessage().split("\n")[0]);
+            } else if ("23503".equals(e.getSQLState())) {
+                System.out.println("No such subscription or class.");
+            } else {
+                System.out.println("Database error: " + e.getMessage());
+            }
+            System.out.println("Transfer failed, nothing was changed.");
+        } finally {
+            try {
+                connection.setAutoCommit(true);
+            } catch (SQLException e) {
+                System.out.println("Could not restore auto-commit mode.");
+            }
         }
     }
 
@@ -185,11 +276,7 @@ public class Queries {
             System.out.println("Member registered, id " + memberId);
 
         } catch (SQLException e) {
-            try {
-                connection.rollback();
-            } catch (SQLException rollbackError) {
-                System.out.println("Rollback failed: " + rollbackError.getMessage());
-            }
+            Helpers.tryRollback(connection);
             System.out.println("Registration failed, nothing was saved: " + e.getMessage());
         } finally {
             try {
@@ -244,10 +331,10 @@ public class Queries {
             while (resultSet.next()) {
                 if (resultCount == 0) {
                     System.out.printf(
-                        "%-3s %-18s %-21s %-5s %-5s %-5s%n", "Cls", "Title", "Start time", "Total", "Booked", "Free");
+                        "%-3s %-18s %-21s %5s %6s %5s%n", "Cls", "Title", "Start time", "Total", "Booked", "Free");
                 }
                 resultCount++;
-                System.out.printf("%-3d %-18s %-21s %5d %5d %5d%n",
+                System.out.printf("%-3d %-18s %-21s %5d %6d %5d%n",
                     resultSet.getInt("class_id"),
                     resultSet.getString("title"),
                     resultSet.getTimestamp("start_time"),
