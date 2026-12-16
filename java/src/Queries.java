@@ -62,6 +62,24 @@ public class Queries {
         }
     }
 
+    static int deleteMember(Connection connection, int memberId) throws SQLException {
+        try (PreparedStatement preparedStatement = connection.prepareStatement(
+                "DELETE FROM Member WHERE member_id = ?")) {
+            preparedStatement.setInt(1, memberId);
+
+            return preparedStatement.executeUpdate();
+        }
+    }
+
+    static int deleteSubsMember(Connection connection, int memberId) throws SQLException {
+        try (PreparedStatement preparedStatement = connection.prepareStatement(
+                "DELETE FROM Subscription WHERE member_id = ?")) {
+            preparedStatement.setInt(1, memberId);
+
+            return preparedStatement.executeUpdate();
+        }
+    }
+
     static void findMembers(Connection connection, String argument) {
         String cleaned = argument.replace("%", "").replace("_", "");
         if (cleaned.isBlank()) {
@@ -287,6 +305,43 @@ public class Queries {
         }
     }
 
+    static void removeMember(Connection connection, Scanner scanner) { //real DBs would still like to keep past members because of the purchase histories and so on
+        showMembers(connection);
+        Integer memberId = Helpers.readInt(scanner, "Member id: ");
+        if (memberId == null) {
+            return;
+        }
+        System.out.printf("Would you like to delete a member with id %d? This action cannot be undone. Type 'yes' to confirm: ", memberId);
+        String confirm = scanner.nextLine().strip();
+        if (!"yes".equalsIgnoreCase(confirm)) {
+            return;
+        }
+
+        try {
+            connection.setAutoCommit(false);
+            int statusSubs = deleteSubsMember(connection, memberId);
+
+            if (deleteMember(connection, memberId) == 0) {
+                Helpers.tryRollback(connection);
+                System.out.println("No such member.");
+                return;
+            }
+
+            connection.commit();
+            System.out.println("Member deleted (" + statusSubs + " subscriptions removed).");
+        } catch (SQLException e) {
+            Helpers.tryRollback(connection);
+            System.out.println("Database error: " + e.getMessage());
+            System.out.println("Deletion failed, nothing was changed.");
+        } finally {
+            try {
+                connection.setAutoCommit(true);
+            } catch (SQLException e) {
+                System.out.println("Could not restore auto-commit mode.");
+            }
+        }
+    }
+
     static void showBookings(Connection connection) {
         try (PreparedStatement preparedStatement = connection.prepareStatement(
                 "SELECT b.subscription_id, b.class_id, m.first_name, m.last_name, g.title, g.start_time " +
@@ -316,6 +371,35 @@ public class Queries {
             }
             if (resultCount == 0) {
                 System.out.println("No active bookings.");
+            }
+        } catch (SQLException e) {
+            System.out.println("Database error: " + e.getMessage());
+        }
+    }
+
+    static void showMembers(Connection connection) {
+        try (PreparedStatement preparedStatement = connection.prepareStatement(
+                "SELECT member_id, first_name, last_name, birth_date " +
+                "FROM Member " +
+                "ORDER BY member_id");
+            ResultSet resultSet = preparedStatement.executeQuery()) {
+
+            int resultCount = 0;
+            while (resultSet.next()) {
+                if (resultCount == 0) {
+                    System.out.printf(
+                        "%-3s %-20s %-20s %-21s%n", "Id", "First name", "Last name", "Birth date");
+                }
+                resultCount++;
+                System.out.printf("%-3d %-20s %-20s %-21s%n",
+                    resultSet.getInt("member_id"),
+                    resultSet.getString("first_name"),
+                    resultSet.getString("last_name"),
+                    resultSet.getString("birth_date")
+                );
+            }
+            if (resultCount == 0) {
+                System.out.println("No members.");
             }
         } catch (SQLException e) {
             System.out.println("Database error: " + e.getMessage());

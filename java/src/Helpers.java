@@ -43,4 +43,21 @@ public class Helpers {
             System.out.println("Rollback failed: " + rollbackError.getMessage());
         }
     }
+
+    static void help() {
+        System.out.println("Available commands:");
+        System.out.println("  /schedule           show the class schedule with free places");
+        System.out.println("  /find <last name>   find members by last name");
+        System.out.println("  /register           register a new member");
+        System.out.println("  /subscriptions      list all subscriptions");
+        System.out.println("  /bookings           list active bookings");
+        System.out.println("  /book               book a class for a subscription");
+        System.out.println("  /cancel             cancel a booking");
+        System.out.println("  /move               move a booking to another class");
+        System.out.println("  /remove             delete a member with their subscriptions");
+        System.out.println("  /help               show this list");
+        System.out.println("  /quit or /q         exit");
+        System.out.println();
+        System.out.println("Press Enter on an empty line at any prompt to cancel the command.");
+    }
 }

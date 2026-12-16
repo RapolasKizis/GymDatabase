@@ -67,10 +67,13 @@ public class GymApp {
             if (command.equals("/quit") || command.equals("/q")) {
                 break;
             }
+            if (command.isEmpty()) {
+                continue;
+            }
 
             switch (command) {
                 case "/help":
-                    System.out.println("Not implemented yet");
+                    Helpers.help();
                     break;
                 
                 case "/schedule":
@@ -103,6 +106,10 @@ public class GymApp {
                 
                 case "/move":
                     Queries.moveBooking(connection, scanner);
+                    break;
+
+                case "/remove":
+                    Queries.removeMember(connection, scanner);
                     break;
             
                 default:
