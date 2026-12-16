@@ -111,6 +111,10 @@ public class GymApp {
                 case "/remove":
                     Queries.removeMember(connection, scanner);
                     break;
+
+                case "/exchange":
+                    Queries.exchangeBooking(connection, scanner, argument);
+                    break;
             
                 default:
                     System.out.println("Invalid input.");

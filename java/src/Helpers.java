@@ -55,6 +55,7 @@ public class Helpers {
         System.out.println("  /cancel             cancel a booking");
         System.out.println("  /move               move a booking to another class");
         System.out.println("  /remove             delete a member with their subscriptions");
+        System.out.println("  /exchange [s1 s2 c1 c2]  swap the classes of two members");
         System.out.println("  /help               show this list");
         System.out.println("  /quit or /q         exit");
         System.out.println();

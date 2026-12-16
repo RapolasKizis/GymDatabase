@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
@@ -77,6 +78,95 @@ public class Queries {
             preparedStatement.setInt(1, memberId);
 
             return preparedStatement.executeUpdate();
+        }
+    }
+
+        static void exchangeBooking(Connection connection, Scanner scanner, String argument) {
+        Integer subscriptionId1;
+        Integer subscriptionId2;
+        Integer classId1;
+        Integer classId2;
+
+        if (argument.isEmpty()) {
+            showBookings(connection);
+
+            subscriptionId1 = Helpers.readInt(scanner, "Subscription id of the first member: ");
+            if (subscriptionId1 == null) {
+                return;
+            }
+            subscriptionId2 = Helpers.readInt(scanner, "Subscription id of the second member: ");
+            if (subscriptionId2 == null) {
+                return;
+            }
+            classId1 = Helpers.readInt(scanner, "Class id of the first member: ");
+            if (classId1 == null) {
+                return;
+            }
+            classId2 = Helpers.readInt(scanner, "Class id of the second member: ");
+            if (classId2 == null) {
+                return;
+            }
+        } else {
+            String[] parts = argument.split("\\s+");
+            if (parts.length != 4) {
+                System.out.println("Usage: <sub1> <sub2> <cls1> <cls2>");
+                return;
+            }
+            try {
+                subscriptionId1 = Integer.parseInt(parts[0]);
+                subscriptionId2 = Integer.parseInt(parts[1]);
+                classId1 = Integer.parseInt(parts[2]);
+                classId2 = Integer.parseInt(parts[3]);
+            } catch (NumberFormatException e) {
+                System.out.println("The arguments must be 4 integers.");
+                return;
+            }
+        }
+
+        if (subscriptionId1.equals(subscriptionId2)) {
+            System.out.println("Choose a different member.");
+            return;
+        }
+
+        if (classId1.equals(classId2)) {
+            System.out.println("The members are in the same class.");
+            return;
+        }    
+
+        try {
+            connection.setAutoCommit(false);
+
+            if (markCancelled(connection, subscriptionId1, classId1) == 0 ||
+                    markCancelled(connection, subscriptionId2, classId2) == 0) {
+                Helpers.tryRollback(connection);
+                System.out.println("No active booking with that subscription and class.");
+                return;
+            }
+            if (insertBooking(connection, subscriptionId1, classId2) == 0 ||
+                    insertBooking(connection, subscriptionId2, classId1) == 0) {
+                Helpers.tryRollback(connection);
+                System.out.println("Already booked in the new class.");
+                return;
+            }
+
+            connection.commit();
+            System.out.println("Bookings exchanged!");
+        } catch (SQLException e) {
+            Helpers.tryRollback(connection);
+            if ("P0001".equals(e.getSQLState())) {
+                System.out.println(e.getMessage().split("\n")[0]);
+            } else if ("23503".equals(e.getSQLState())) {
+                System.out.println("No such subscription or class.");
+            } else {
+                System.out.println("Database error: " + e.getMessage());
+            }
+            System.out.println("Transfer failed, nothing was changed.");
+        } finally {
+            try {
+                connection.setAutoCommit(true);
+            } catch (SQLException e) {
+                System.out.println("Could not restore auto-commit mode.");
+            }
         }
     }
 
