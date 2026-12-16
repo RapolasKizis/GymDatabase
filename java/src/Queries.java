@@ -2,6 +2,10 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Scanner;
 
 public class Queries {
     static void showSchedule(Connection connection) { //class schedule with free places
@@ -61,6 +65,112 @@ public class Queries {
             }
         } catch (SQLException e) {
             System.out.println("Database error: " + e.getMessage());
+        }
+    }
+
+    static void registerMember(Connection connection, Scanner scanner) {
+        System.out.print("First name: ");
+        String firstName = scanner.nextLine().strip();
+        if (firstName.isBlank()) { //if the user just presses Enter after the "First name: " message, take it as cancelling the command
+            return;
+        }
+        
+        System.out.print("Last name: ");
+        String lastName = scanner.nextLine().strip();
+        if (lastName.isBlank()) {
+            return;
+        }
+
+        System.out.print("Birth date: ");
+        LocalDate birthDate;
+        String birthDateInput = scanner.nextLine().strip();
+        if (birthDateInput.isBlank()) {
+            return;
+        }
+        try {
+            birthDate = LocalDate.parse(birthDateInput);
+        } catch (DateTimeParseException e) {
+            System.out.println("Invalid date, use YYYY-MM-DD.");
+            return;
+        }
+
+        System.out.print("Email address(-es): ");
+        String emailInput = scanner.nextLine().strip();
+        
+        System.out.print("Phone number(-s): ");
+        String phoneInput = scanner.nextLine().strip();
+
+        List<String> emails = Helpers.splitValues(emailInput);
+        List<String> phones = Helpers.splitValues(phoneInput);
+
+        if (emails.isEmpty() && phones.isEmpty()) {
+            System.out.println("A member needs at least one email or phone number.");
+            return;
+        }
+
+        System.out.print("City (optional): ");
+        String city = scanner.nextLine().strip();
+
+        System.out.print("Street (optional): ");
+        String street = scanner.nextLine().strip();
+
+        System.out.print("Postal code (optional): ");
+        String postalCode = scanner.nextLine().strip();
+
+        try {
+            connection.setAutoCommit(false);
+            int memberId;
+
+            try (PreparedStatement preparedStatement = connection.prepareStatement(
+                    "INSERT INTO Member (first_name, last_name, birth_date, street, city, postal_code) " + 
+                    "VALUES (?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, '')) RETURNING member_id")) {
+                preparedStatement.setString(1, firstName);
+                preparedStatement.setString(2, lastName);
+                preparedStatement.setDate(3, java.sql.Date.valueOf(birthDate));
+                preparedStatement.setString(4, street);
+                preparedStatement.setString(5, city);
+                preparedStatement.setString(6, postalCode);
+
+                try (ResultSet resultSet = preparedStatement.executeQuery()) {
+                    resultSet.next();
+                    memberId = resultSet.getInt(1);
+                }
+            }
+
+            try (PreparedStatement preparedStatement = connection.prepareStatement(
+                    "INSERT INTO MemberEmail (member_id, email) VALUES (?, ?)")) {
+                for (String email : emails) {
+                    preparedStatement.setInt(1, memberId);
+                    preparedStatement.setString(2, email);
+                    preparedStatement.executeUpdate();
+                }
+            }
+
+            try (PreparedStatement preparedStatement = connection.prepareStatement(
+                    "INSERT INTO MemberPhone (member_id, phone) VALUES (?, ?)")) {
+                for (String phone : phones) {
+                    preparedStatement.setInt(1, memberId);
+                    preparedStatement.setString(2, phone);
+                    preparedStatement.executeUpdate();
+                }
+            }
+
+            connection.commit();
+            System.out.println("Member registered, id " + memberId);
+
+        } catch (SQLException e) {
+            try {
+                connection.rollback();
+            } catch (SQLException rollbackError) {
+                System.out.println("Rollback failed: " + rollbackError.getMessage());
+            }
+            System.out.println("Registration failed, nothing was saved: " + e.getMessage());
+        } finally {
+            try {
+                connection.setAutoCommit(true);
+            } catch (SQLException e) {
+                System.out.println("Could not restore auto-commit mode.");
+            }
         }
     }
 }

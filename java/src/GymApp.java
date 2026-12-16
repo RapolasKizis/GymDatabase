@@ -80,6 +80,10 @@ public class GymApp {
                 case "/find":
                     Queries.findMembers(connection, argument);
                     break;
+
+                case "/register":
+                    Queries.registerMember(connection, scanner);
+                    break;
             
                 default:
                     System.out.println("Invalid input.");

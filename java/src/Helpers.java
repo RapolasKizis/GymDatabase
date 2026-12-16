@@ -1,3 +1,5 @@
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Helpers {
@@ -18,5 +20,16 @@ public class Helpers {
         }
 
         return number;
+    }
+
+    static List<String> splitValues(String text) {
+        List<String> values = new ArrayList<>();
+        for (String part : text.split(",")) {
+            String value = part.strip();
+            if (!value.isEmpty()) {
+                values.add(value);
+            }
+        }
+        return values;
     }
 }
